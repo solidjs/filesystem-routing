@@ -19,6 +19,15 @@ function normalize(code: string) {
     if (result.type === "ArrayPattern") {
       while (result.elements.at(-1) === null) result.elements.pop();
     }
+    // Babel left `import { type X }` where this pass writes `import type { X }`.
+    if (
+      result.type === "ImportDeclaration" &&
+      result.specifiers.length &&
+      result.specifiers.every((specifier: any) => specifier.importKind === "type")
+    ) {
+      result.importKind = "type";
+      for (const specifier of result.specifiers) specifier.importKind = "value";
+    }
     return result;
   };
   return strip(program.body);
@@ -508,6 +517,34 @@ describe("pickExports where it deliberately differs from the Babel pass", () => 
     `;
     expect(() => babel(code, ["GET"])).toThrow(/Property left of ForOfStatement/);
     expect(pick(code, ["GET"])).toContain("for (const item of items())");
+  });
+
+  it("writes an import left with only inline type specifiers as `import type`", () => {
+    const code = [
+      `import { type Clock } from "./player";`,
+      `import { Player } from "./player";`,
+      `import { type Track, Playlist } from "./playlist";`,
+      `import Queue, { type Entry } from "./queue";`,
+      `import type { Volume } from "./volume";`,
+      `import { type Mixer, mix } from "./mixer";`,
+      `export const route = { load: (c: Clock, t: Track, e: Entry, v: Volume, m: Mixer) => mix(c) };`,
+      `export default function Page() { return [Player, Playlist, Queue]; }`
+    ].join("\n");
+    const output = pick(code, ["route"])!;
+    expect(output).toBe(
+      [
+        `import type { Clock } from "./player";`,
+        `import type { Track } from "./playlist";`,
+        `import type { Entry } from "./queue";`,
+        `import type { Volume } from "./volume";`,
+        `import { type Mixer, mix } from "./mixer";`,
+        `export const route = { load: (c: Clock, t: Track, e: Entry, v: Volume, m: Mixer) => mix(c) };`,
+        ``
+      ].join("\n")
+    );
+    expect(parseSync("output.tsx", output, { lang: "tsx" }).errors).toEqual([]);
+    // Under `verbatimModuleSyntax` these compile to bare imports of the modules.
+    expect(babel(code, ["route"])).toContain(`import { type Clock } from "./player"`);
   });
 });
 
