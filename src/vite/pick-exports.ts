@@ -843,6 +843,15 @@ function renderImport(node: Node, code: string, output: MagicString, removed: Se
   }
 }
 
+// Under `verbatimModuleSyntax`, `import { type X }` still loads its module and `import type` does not.
+function renderTypeOnlyImport(node: Node, output: MagicString, removed: Set<Node>) {
+  const kept = (node.specifiers as Node[]).filter(specifier => !removed.has(specifier));
+  if (node.importKind === "type" || !kept.length) return;
+  if (kept.some(specifier => specifier.importKind !== "type")) return;
+  output.appendLeft(node.start + "import".length, " type");
+  for (const specifier of kept) output.remove(specifier.start, specifier.imported.start);
+}
+
 function renderSplitExport(node: Node, output: MagicString, tree: Tree) {
   const { removed, localDeclarators } = tree;
   const declaration = node.declaration;
@@ -899,6 +908,7 @@ function render(node: Node, code: string, output: MagicString, tree: Tree) {
       if (node.specifiers.some((specifier: Node) => removed.has(specifier))) {
         renderImport(node, code, output, removed);
       }
+      renderTypeOnlyImport(node, output, removed);
       return;
     case "ExportNamedDeclaration":
       ownsRemovedChildren = true;
