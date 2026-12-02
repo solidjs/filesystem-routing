@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pickExports } from "../src/vite/pick-exports.ts";
 import { babelPickExports } from "./support/babel-pick-exports.ts";
 
-function normalize(code: string) {
+function normalize(code: string, asTypeImports = false) {
   const { program, errors } = parseSync("output.tsx", code, { lang: "tsx", astType: "ts" });
   expect(errors).toEqual([]);
   const strip = (node: any): any => {
@@ -21,6 +21,7 @@ function normalize(code: string) {
     }
     // Babel left `import { type X }` where this pass writes `import type { X }`.
     if (
+      asTypeImports &&
       result.type === "ImportDeclaration" &&
       result.specifiers.length &&
       result.specifiers.every((specifier: any) => specifier.importKind === "type")
@@ -388,7 +389,7 @@ describe("pickExports compared with the Babel pass", () => {
                   )
               );
         expect(withoutCssBindings(normalize(actual!))).toEqual(
-          expected ? normalize(expected) : []
+          expected ? normalize(expected, true) : []
         );
       });
     });
