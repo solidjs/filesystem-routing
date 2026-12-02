@@ -604,6 +604,21 @@ export const POST = <string>value;
     expect(output).toContain(`import Alias = ${target};`);
   });
 
+  it.each([
+    ["a type alias", "type Page = { x: number }"],
+    ["an interface", "interface Page { x: number }"]
+  ])("does not keep a value that only shares its name with %s", (_, declaration) => {
+    const code = [
+      `import { Heavy } from "./heavy";`,
+      `export const route = { path: "/settings" };`,
+      declaration,
+      `export default function Page() { return Heavy; }`
+    ].join("\n");
+    expect(pick(code, ["route"])).toBe(
+      `export const route = { path: "/settings" };\n${declaration}\n`
+    );
+  });
+
   it("does not trip over parenthesized sequences in JSX", () => {
     const code = `export default () => <A b={(c(), <d />)} />;\nexport const POST = 1;`;
     expect(pick(code, ["default"])).toContain("b={(c(), <d />)}");
