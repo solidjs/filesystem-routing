@@ -141,6 +141,8 @@ function isReference(node: Node, parent: Node, grandparent: Node | undefined): b
     case "ExportSpecifier":
       return parent.local === node && !grandparent?.source;
     case "TSEnumMember":
+    case "TSTypeAliasDeclaration":
+    case "TSInterfaceDeclaration":
       return parent.id !== node;
     case "TSQualifiedName":
       return parent.right !== node;
